@@ -1,0 +1,23 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Kotlin
+.kotlin/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+out/
+
+# VS Code
+.vscode/
+
+# İşletim sistemi
+.DS_Store
+Thumbs.db
+
+# Uygulamanın yerel veri dosyaları
+/data/
+*.local.json

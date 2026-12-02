@@ -1,0 +1,21 @@
+[versions]
+kotlin = "2.4.21"
+compose-multiplatform = "1.12.2"
+material3 = "1.12.0-alpha03"
+kotlinx-serialization = "1.13.0"
+pdfbox = "3.0.5"
+mongos = "2.0.1"
+slf4j = "2.0.17"
+
+[libraries]
+compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
+mongos = { module = "com.swadedev.mongos4k:mongos-kotlin", version.ref = "mongos" }
+slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
