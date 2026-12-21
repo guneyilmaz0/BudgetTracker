@@ -1,68 +1,51 @@
 package budgettracker.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import budgettracker.model.SavingsGoal
 import budgettracker.model.User
 import budgettracker.ui.AppState
-import budgettracker.ui.components.ErrorText
-import budgettracker.ui.components.FormField
-import budgettracker.ui.components.IncomeGreen
+import budgettracker.ui.components.*
 import budgettracker.util.Money
 import kotlin.math.roundToInt
 
 @Composable
 fun GoalsScreen(state: AppState, user: User) {
     val strings = state.strings
-    var name by remember { mutableStateOf("") }
-    var target by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-
+    var creating by remember { mutableStateOf(false) }
     state.revision
     val goals = user.goals.toList()
-
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FormField(strings.goalName, name, Modifier.width(260.dp)) { name = it }
-            FormField(strings.targetAmount, target, Modifier.width(180.dp)) { target = it }
-            Button(onClick = {
-                error = null
-                val ok = state.attempt({ error = it }) {
-                    state.goals.createGoal(user, name, Money.parsePositive(target))
-                }
-                if (ok) {
-                    name = ""
-                    target = ""
-                }
-            }) { Text(strings.newGoal) }
+    Column(Modifier.fillMaxSize()) {
+        PageHeader(strings.goals, state, user, modifier = Modifier.padding(end = 12.dp)) {
+            ActionButton(strings.newGoal, Glyph.Plus) { creating = true }
         }
-        ErrorText(error)
-
-        if (goals.isEmpty()) Text(strings.noGoals)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (goals.isEmpty()) {
+            Panel(Modifier.fillMaxWidth().padding(end = 12.dp)) { EmptyState(Glyph.Target, strings.noGoals, Modifier.height(260.dp)) }
+        }
+        CardGrid {
             items(goals, key = { it.id }) { goal -> GoalCard(state, user, goal) }
+        }
+    }
+
+    if (creating) {
+        var name by remember { mutableStateOf("") }
+        var target by remember { mutableStateOf("") }
+        var error by remember { mutableStateOf<String?>(null) }
+        FormDialog(strings.newGoal, strings, onDismiss = { creating = false }, onSave = {
+            val ok = state.attempt({ error = it }) {
+                state.goals.createGoal(user, name, Money.parsePositive(target))
+            }
+            if (ok) creating = false
+        }) {
+            FormField(strings.goalName, name, icon = Glyph.Target) { name = it }
+            FormField(strings.targetAmount, target, placeholder = "0,00 TL", icon = Glyph.Wallet) { target = it }
+            ErrorText(error)
         }
     }
 }
@@ -70,33 +53,48 @@ fun GoalsScreen(state: AppState, user: User) {
 @Composable
 private fun GoalCard(state: AppState, user: User, goal: SavingsGoal) {
     val strings = state.strings
+    val color = if (goal.isCompleted) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
     var amount by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(goal.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (goal.isCompleted) Text("✔ ${strings.completed}", color = IncomeGreen, fontWeight = FontWeight.SemiBold)
+    fun addMoney() {
+        val before = user.badges.size
+        error = null
+        if (state.attempt({ error = it }) { state.goals.addMoney(user, goal.id, Money.parsePositive(amount)) }) {
+            amount = ""
+            state.announceNewBadges(before)
+        }
+    }
+
+    Panel(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                IconTile(if (goal.isCompleted) Glyph.Check else Glyph.Target, color)
+                SingleLine(goal.name, Modifier.weight(1f))
+                Text(
+                    if (goal.isCompleted) strings.completed else strings.percent((goal.progress * 100).roundToInt().toString()),
+                    color = color, style = MaterialTheme.typography.titleSmall,
+                )
             }
-            Text("${strings.saved}: ${Money.format(goal.savedAmount)} / ${Money.format(goal.targetAmount)}")
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LinearProgressIndicator(progress = { goal.progress }, modifier = Modifier.weight(1f))
-                Text("%${(goal.progress * 100).roundToInt()}", style = MaterialTheme.typography.labelLarge)
+            Row(
+                Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column {
+                    Muted(strings.saved)
+                    Text(Money.format(goal.savedAmount), style = MaterialTheme.typography.titleMedium)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Muted(strings.targetAmount)
+                    Text(Money.format(goal.targetAmount), style = MaterialTheme.typography.titleMedium)
+                }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FormField(strings.amount, amount, Modifier.width(180.dp)) { amount = it }
-                OutlinedButton(onClick = {
-                    error = null
-                    val before = user.badges.size
-                    val ok = state.attempt({ error = it }) {
-                        state.goals.addMoney(user, goal.id, Money.parsePositive(amount))
-                    }
-                    if (ok) {
-                        amount = ""
-                        state.announceNewBadges(before)
-                    }
-                }) { Text(strings.addMoney) }
+            ProgressBar(goal.progress, color)
+            Row(
+                verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                FormField(strings.amount, amount, Modifier.weight(1f), placeholder = "0,00 TL", onSubmit = ::addMoney) { amount = it }
+                ActionButton(strings.addMoney, Glyph.Plus, Modifier.heightIn(min = 46.dp), onClick = ::addMoney)
             }
             ErrorText(error)
         }

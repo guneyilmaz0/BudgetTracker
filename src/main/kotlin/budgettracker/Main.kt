@@ -31,6 +31,7 @@ fun main(): Unit = application {
                 LaunchStatus.READY -> launcher.appState?.let { App(it) }
                 LaunchStatus.CORRUPTED -> DataErrorScreen(
                     strings = strings,
+                    title = strings.dataError,
                     message = strings.dataCorrupted,
                     actionLabel = strings.resetData,
                     onAction = launcher::continueWithoutCorrupted,
@@ -38,6 +39,7 @@ fun main(): Unit = application {
                 )
                 LaunchStatus.UNAVAILABLE -> DataErrorScreen(
                     strings = strings,
+                    title = strings.connectionError,
                     message = strings.databaseUnavailable,
                     actionLabel = strings.retry,
                     onAction = launcher::start,

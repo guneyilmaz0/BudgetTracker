@@ -13,14 +13,54 @@ class Strings private constructor(private val languageCode: Language) {
     }
 
     val appName = "Budget Tracker"
+    val introduction = text("Bütçen bir bakışta.", "Your budget at a glance.")
+    val introductionBody = text(
+        "Gelirini, giderlerini ve birikim hedeflerini tek yerden takip et.",
+        "Keep track of your income, expenses and savings goals in one place.",
+    )
+    val welcomeBack = text("Tekrar hoş geldin", "Welcome back")
+    val signInHint = text("Bütçeni görmek için hesabına giriş yap.", "Log in to view your budget.")
+    val createAccount = text("Hesabını oluştur", "Create your account")
+    val registerHint = text("Bütçeni takip etmeye başlamak için bilgilerini gir.", "Enter your details to start tracking your budget.")
+    val emailHint = text("ornek@eposta.com", "name@example.com")
+    val passwordHint = text("En az 8 karakter", "At least 8 characters")
+    val showPassword = text("Şifreyi göster", "Show password")
+    val hidePassword = text("Şifreyi gizle", "Hide password")
+    val darkMode = text("Koyu temaya geç", "Use dark theme")
+    val lightMode = text("Açık temaya geç", "Use light theme")
+    val menu = text("Menü", "Menu")
+    val overview = text("Genel bakış", "Overview")
+    val totalBalance = text("Toplam bakiye", "Total balance")
+    val monthlyIncome = text("Aylık gelir", "Monthly income")
+    val monthlyExpense = text("Aylık gider", "Monthly expenses")
+    val monthlyNet = text("Aylık net", "Monthly net")
+    val firstEntry = text("İlk işlemini ekle", "Add your first transaction")
+    val firstEntryHint = text(
+        "Bir gelir veya gider kaydettiğinde aylık özetin ve grafiklerin burada görünecek.",
+        "Record income or an expense to see your monthly activity and charts here.",
+    )
+    val recent = text("Son işlemler", "Recent transactions")
+    val seeAll = text("Tümünü gör", "View all")
+    val limits = text("Harcama limitleri", "Spending limits")
+    val noLimits = text("Henüz harcama limiti belirlemedin.", "You haven't set a spending limit yet.")
+    val cashFlow = text("Nakit akışı", "Cash flow")
+    val pastMonths = text("Son 6 ay", "Last 6 months")
+    val noActivity = text("Bu dönemde işlem yok", "No activity in this period")
+    val noMatch = text("Filtrelere uygun işlem yok", "No matching transactions")
+    val previousMonth = text("Önceki ay", "Previous month")
+    val nextMonth = text("Sonraki ay", "Next month")
+    val distribution = text("Gider dağılımı", "Expense breakdown")
+    val other = text("Diğer", "Other")
+    val connectionError = text("Bağlantı kurulamadı", "Connection failed")
+    val dataError = text("Veriler okunamadı", "Unable to read data")
     val login = text("Giriş Yap", "Log In")
     val register = text("Kayıt Ol", "Sign Up")
     val logout = text("Çıkış Yap", "Log Out")
     val username = text("Kullanıcı Adı", "Username")
     val email = text("E-posta", "Email")
     val password = text("Şifre", "Password")
-    val noAccount = text("Hesabın yok mu? Kayıt ol", "No account? Sign up")
-    val haveAccount = text("Zaten hesabın var mı? Giriş yap", "Already have an account? Log in")
+    val noAccount = text("Hesabın yok mu?", "Don’t have an account?")
+    val haveAccount = text("Zaten hesabın var mı?", "Already have an account?")
     val registerSuccess = text(
         "Kayıt başarılı, giriş yapabilirsiniz",
         "Registration successful, you can log in",
@@ -105,6 +145,7 @@ class Strings private constructor(private val languageCode: Language) {
     val language = text("Dil", "Language")
     val dateHint = text("gg.aa.yyyy", "dd.mm.yyyy")
 
+    fun percent(value: String) = text("%$value", "$value%")
     fun limitExceeded(amount: String) = text("$amount aşıldı", "Exceeded by $amount")
     fun exported(path: String) = text("Dosya kaydedildi: $path", "File saved: $path")
     fun newBadge(name: String) = text("Yeni rozet kazandınız: $name", "New badge earned: $name")
@@ -115,6 +156,15 @@ class Strings private constructor(private val languageCode: Language) {
     fun period(period: Period) = when (period) {
         Period.WEEKLY -> text("Haftalık", "Weekly")
         Period.MONTHLY -> text("Aylık", "Monthly")
+    }
+
+    fun badgeRule(type: BadgeType) = when (type) {
+        BadgeType.GOAL_HUNTER -> text("İlk birikim hedefini tamamla.", "Complete your first savings goal.")
+        BadgeType.REGULAR_RECORDER -> text("30 gün üst üste her gün işlem kaydet.", "Record a transaction every day for 30 days.")
+        BadgeType.DISCIPLINED_BUDGETER -> text(
+            "En az bir limit belirle. Gider kaydettiğin ayı hiçbir limiti aşmadan bitir.",
+            "Set at least one limit. Finish a month with expenses and stay within every limit.",
+        )
     }
 
     fun badge(type: BadgeType) = when (type) {
