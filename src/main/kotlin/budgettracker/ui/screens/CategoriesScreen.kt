@@ -1,85 +1,96 @@
 package budgettracker.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import budgettracker.model.Category
 import budgettracker.model.User
+import budgettracker.model.WarningLevel
+import budgettracker.service.LimitStatus
 import budgettracker.ui.AppState
-import budgettracker.ui.components.ErrorText
-import budgettracker.ui.components.FormField
-import budgettracker.ui.components.LimitProgress
-import budgettracker.ui.components.MonthSwitcher
+import budgettracker.ui.components.*
 import budgettracker.util.Money
+import java.math.BigDecimal
 import java.time.YearMonth
 
 @Composable
 fun CategoriesScreen(state: AppState, user: User) {
     val strings = state.strings
-    var newName by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
+    var creating by remember { mutableStateOf(false) }
     var month by remember { mutableStateOf(YearMonth.now()) }
     var limitTarget by remember { mutableStateOf<Category?>(null) }
-
-    state.revision
+    val revision = state.revision
     val categories = user.categories.toList()
 
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FormField(strings.categoryName, newName, Modifier.width(280.dp)) { newName = it }
-            Button(onClick = {
-                error = null
-                if (state.attempt({ error = it }) { state.transactions.addCategory(user, newName) }) newName = ""
-            }) { Text(strings.add) }
-            MonthSwitcher(month, strings) { month = it }
+    Column(Modifier.fillMaxSize()) {
+        PageHeader(strings.categories, state, user, modifier = Modifier.padding(end = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MonthSwitcher(month, strings) { month = it }
+                ActionButton(strings.newCategory, Glyph.Plus) { creating = true }
+            }
         }
-        ErrorText(error)
-
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        CardGrid {
             items(categories, key = { it.id }) { category ->
-                val status = state.transactions.checkLimit(user, category.id, month)
+                val status = remember(revision, month) { state.transactions.checkLimit(user, category.id, month) }
                 val spent = status?.spent ?: state.transactions.spentInCategory(user, category.id, month)
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(category.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                            Text(
-                                if (status == null) "${strings.expense}: ${Money.format(spent)} · ${strings.noLimit}"
-                                else "${Money.format(spent)} / ${Money.format(status.limit)}",
-                            )
-                            TextButton(onClick = { limitTarget = category }) { Text(strings.setLimit) }
-                        }
-                        if (status != null) {
-                            LimitProgress(status, strings)
-                        }
-                    }
-                }
+                CategoryCard(state, category, spent, status) { limitTarget = category }
             }
         }
     }
 
-    limitTarget?.let { category ->
-        LimitDialog(state, user, category) { limitTarget = null }
+    if (creating) {
+        var name by remember { mutableStateOf("") }
+        var error by remember { mutableStateOf<String?>(null) }
+        FormDialog(strings.newCategory, strings, onDismiss = { creating = false }, onSave = {
+            if (state.attempt({ error = it }) { state.transactions.addCategory(user, name) }) creating = false
+        }) {
+            FormField(strings.categoryName, name, icon = Glyph.Tag) { name = it }
+            ErrorText(error)
+        }
+    }
+    limitTarget?.let { category -> LimitDialog(state, user, category) { limitTarget = null } }
+}
+
+@Composable
+private fun CategoryCard(
+    state: AppState,
+    category: Category,
+    spent: BigDecimal,
+    status: LimitStatus?,
+    onLimit: () -> Unit,
+) {
+    val strings = state.strings
+    Panel(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CategoryIcon(category.name)
+                Column(Modifier.weight(1f)) {
+                    SingleLine(category.name)
+                    if (status != null) LimitWarning(status, strings)
+                }
+                Link(strings.setLimit, onClick = onLimit)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column {
+                    Muted(strings.expense)
+                    Text(
+                        Money.format(spent), style = MaterialTheme.typography.titleMedium,
+                        color = if (status?.level == WarningLevel.RED) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Muted(strings.limit)
+                    Text(status?.let { Money.format(it.limit) } ?: strings.noLimit, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            if (status != null) LimitProgress(status) else Spacer(Modifier.height(7.dp))
+        }
     }
 }
 
@@ -89,34 +100,19 @@ private fun LimitDialog(state: AppState, user: User, category: Category, onDismi
     val current = user.limits.firstOrNull { it.categoryId == category.id }
     var amount by remember { mutableStateOf(current?.let { Money.formatPlain(it.amount) } ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("${strings.setLimit} - ${category.name}") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FormField(strings.limit, amount) { amount = it }
-                ErrorText(error)
+    FormDialog(
+        "${strings.setLimit} · ${category.name}", strings, onDismiss,
+        onSave = {
+            val ok = state.attempt({ error = it }) {
+                state.transactions.setLimit(user, category.id, Money.parsePositive(amount))
             }
+            if (ok) onDismiss()
         },
-        confirmButton = {
-            Button(onClick = {
-                val ok = state.attempt({ error = it }) {
-                    state.transactions.setLimit(user, category.id, Money.parsePositive(amount))
-                }
-                if (ok) onDismiss()
-            }) { Text(strings.save) }
+        onDelete = if (current == null) null else {
+            { if (state.attempt({ error = it }) { state.transactions.removeLimit(user, category.id) }) onDismiss() }
         },
-        dismissButton = {
-            Row {
-                if (current != null) {
-                    TextButton(onClick = {
-                        state.attempt({}) { state.transactions.removeLimit(user, category.id) }
-                        onDismiss()
-                    }) { Text(strings.delete) }
-                }
-                TextButton(onClick = onDismiss) { Text(strings.cancel) }
-            }
-        },
-    )
+    ) {
+        FormField(strings.limit, amount, placeholder = "0,00 TL", icon = Glyph.Wallet) { amount = it }
+        ErrorText(error)
+    }
 }

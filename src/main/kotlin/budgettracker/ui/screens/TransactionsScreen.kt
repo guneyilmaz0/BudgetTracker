@@ -1,43 +1,20 @@
 package budgettracker.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import budgettracker.model.Category
 import budgettracker.model.Transaction
 import budgettracker.model.TransactionType
 import budgettracker.model.User
 import budgettracker.ui.AppState
-import budgettracker.ui.components.ErrorText
-import budgettracker.ui.components.FormField
-import budgettracker.ui.components.MonthSwitcher
-import budgettracker.ui.components.SelectField
-import budgettracker.ui.components.TypeSelector
-import budgettracker.ui.components.amountColor
+import budgettracker.ui.components.*
 import budgettracker.util.Dates
 import budgettracker.util.Money
 import java.time.LocalDate
@@ -51,107 +28,99 @@ fun TransactionsScreen(state: AppState, user: User) {
     var editing by remember { mutableStateOf<Transaction?>(null) }
     var creating by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Transaction?>(null) }
+    val items = remember(state.revision, categoryFilter, monthFilter) {
+        state.transactions.listTransactions(user, categoryFilter?.id, monthFilter)
+    }
 
-    state.revision
-    val items = state.transactions.listTransactions(user, categoryFilter?.id, monthFilter)
-
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().padding(end = 12.dp, bottom = 24.dp)) {
+        PageHeader(strings.transactions, state, user) {
+            ActionButton(strings.addTransaction, Glyph.Plus) { creating = true }
+        }
+        FlowRow(
+            itemVerticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             SelectField(
                 label = strings.category,
                 options = listOf<Category?>(null) + user.categories,
                 selected = categoryFilter,
                 display = { it?.name ?: strings.all },
                 onSelect = { categoryFilter = it },
-                placeholder = strings.all,
-                modifier = Modifier.width(220.dp),
+                placeholder = "${strings.category} · ${strings.all}",
+                modifier = Modifier.width(208.dp),
+                showLabel = false,
             )
-            FilterChip(
-                selected = monthFilter == null,
-                onClick = { monthFilter = if (monthFilter == null) YearMonth.now() else null },
-                label = { Text(strings.allMonths) },
-            )
-            monthFilter?.let { month -> MonthSwitcher(month, strings) { monthFilter = it } }
-            Spacer(Modifier.weight(1f))
-            Button(onClick = { creating = true }) { Text(strings.addTransaction) }
-        }
-
-        if (items.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(strings.noTransactions, style = MaterialTheme.typography.titleMedium)
+            val selectedMonth = monthFilter
+            if (selectedMonth == null) {
+                ActionButton(strings.allMonths, Glyph.Calendar, outlined = true) { monthFilter = YearMonth.now() }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MonthSwitcher(selectedMonth, strings) { monthFilter = it }
+                    IconAction(Glyph.Close, strings.allMonths) { monthFilter = null }
+                }
             }
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(items, key = { it.id }) { transaction ->
-                    TransactionRow(
-                        state = state,
-                        user = user,
-                        transaction = transaction,
-                        onEdit = { editing = transaction },
-                        onDelete = { deleting = transaction },
-                    )
+        }
+        Spacer(Modifier.height(16.dp))
+        Panel(Modifier.fillMaxWidth()) {
+            if (items.isEmpty()) {
+                val filtered = categoryFilter != null || monthFilter != null
+                EmptyState(Glyph.Transactions, if (filtered) strings.noMatch else strings.noTransactions, Modifier.height(260.dp))
+            } else {
+                PanelList {
+                    itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
+                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Box(Modifier.weight(1f)) { TransactionSummary(item, user) }
+                            Row {
+                                IconAction(Glyph.Edit, strings.edit) { editing = item }
+                                IconAction(Glyph.Delete, strings.delete, MaterialTheme.colorScheme.error) { deleting = item }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
-
     if (creating || editing != null) {
-        TransactionDialog(
-            state = state,
-            user = user,
-            existing = editing,
-            onDismiss = {
-                creating = false
-                editing = null
-            },
-        )
+        TransactionDialog(state, user, editing) {
+            creating = false
+            editing = null
+        }
     }
-
-    deleting?.let { transaction ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text(strings.delete) },
-            text = { Text(strings.deleteConfirm) },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.attempt({}) { state.transactions.deleteTransaction(user, transaction.id) }
-                    deleting = null
-                }) { Text(strings.yes) }
+    deleting?.let { item ->
+        var error by remember { mutableStateOf<String?>(null) }
+        FormDialog(
+            strings.delete, strings, onDismiss = { deleting = null }, confirm = strings.delete, destructive = true,
+            onSave = {
+                if (state.attempt({ error = it }) { state.transactions.deleteTransaction(user, item.id) }) deleting = null
             },
-            dismissButton = {
-                TextButton(onClick = { deleting = null }) { Text(strings.no) }
-            },
-        )
+        ) {
+            Text(strings.deleteConfirm)
+            TransactionSummary(item, user)
+            ErrorText(error)
+        }
     }
 }
 
 @Composable
-private fun TransactionRow(
-    state: AppState,
-    user: User,
-    transaction: Transaction,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val strings = state.strings
-    val sign = if (transaction.type == TransactionType.INCOME) "+" else "-"
-    Card(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(Dates.format(transaction.date), modifier = Modifier.width(100.dp))
-            Text(user.category(transaction.categoryId)?.name.orEmpty(), modifier = Modifier.width(140.dp))
-            Text(transaction.description, modifier = Modifier.weight(1f))
-            Text(
-                "$sign${Money.format(transaction.amount)}",
-                color = amountColor(transaction.type),
-                fontWeight = FontWeight.SemiBold,
-            )
-            TextButton(onClick = onEdit) { Text(strings.edit) }
-            TextButton(onClick = onDelete) { Text(strings.delete) }
+fun TransactionSummary(transaction: Transaction, user: User) {
+    val name = user.category(transaction.categoryId)?.name.orEmpty()
+    val sign = if (transaction.type == TransactionType.INCOME) "+" else "−"
+    val date = Dates.format(transaction.date)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        CategoryIcon(name)
+        Column(Modifier.weight(1f)) {
+            SingleLine(transaction.description.ifBlank { name })
+            Muted(if (transaction.description.isBlank()) date else "$name · $date")
         }
+        Text(
+            "$sign${Money.format(transaction.amount)}",
+            style = MaterialTheme.typography.titleSmall, color = amountColor(transaction.type),
+        )
     }
 }
 
@@ -165,43 +134,29 @@ fun TransactionDialog(state: AppState, user: User, existing: Transaction?, onDis
     var description by remember { mutableStateOf(existing?.description ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) strings.addTransaction else strings.editTransaction) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.width(380.dp)) {
-                TypeSelector(type, strings) { type = it }
-                FormField(strings.amount, amount, Modifier.fillMaxWidth()) { amount = it }
-                SelectField(
-                    label = strings.category,
-                    options = user.categories,
-                    selected = category,
-                    display = { it.name },
-                    onSelect = { category = it },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                FormField("${strings.date} (${strings.dateHint})", date, Modifier.fillMaxWidth()) { date = it }
-                FormField(strings.description, description, Modifier.fillMaxWidth()) { description = it }
-                ErrorText(error)
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                val ok = state.attempt({ error = it }) {
-                    val value = Money.parsePositive(amount)
-                    val day = Dates.parse(date)
-                    val saved = if (existing == null) {
-                        state.transactions.addTransaction(user, type, value, category?.id, day, description)
-                    } else {
-                        state.transactions.editTransaction(user, existing.id, type, value, category?.id, day, description)
-                    }
-                    state.transactionSaved(saved)
+    FormDialog(
+        if (existing == null) strings.addTransaction else strings.editTransaction, strings, onDismiss,
+        onSave = {
+            val ok = state.attempt({ error = it }) {
+                val value = Money.parsePositive(amount)
+                val day = Dates.parse(date)
+                val saved = if (existing == null) {
+                    state.transactions.addTransaction(user, type, value, category?.id, day, description)
+                } else {
+                    state.transactions.editTransaction(user, existing.id, type, value, category?.id, day, description)
                 }
-                if (ok) onDismiss()
-            }) { Text(strings.save) }
+                state.transactionSaved(saved)
+            }
+            if (ok) onDismiss()
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(strings.cancel) }
-        },
-    )
+    ) {
+        TypeSelector(type, strings) { type = it }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FormField(strings.amount, amount, Modifier.weight(1f), placeholder = "0,00 TL", icon = Glyph.Wallet) { amount = it }
+            SelectField(strings.category, user.categories, category, Category::name, { category = it }, Modifier.weight(1f))
+        }
+        FormField("${strings.date} (${strings.dateHint})", date, icon = Glyph.Calendar) { date = it }
+        FormField(strings.description, description) { description = it }
+        ErrorText(error)
+    }
 }

@@ -53,8 +53,6 @@ V modelini seçtik çünkü her bütçe kuralı için beklenen sonucu önceden b
 2. **İş mantığı** · `TransactionService` tutarı ve kategoriyi kontrol eder, işlemi ekler ve limit durumunu hesaplar. `ReportService` aylık toplamları ve kategori paylarını hesaplar.
 3. **Veri erişimi** · Servisler kayıt için `DataStore` arayüzünü kullanır. Uygulamada `MongoDataStore` verileri MongoDB'ye yazar. Testlerde aynı arayüzü `InMemoryDataStore` uygular.
 
-Ambar mimarisinde bileşenler ortak bir veri deposu üzerinden bilgi paylaşır. Bu projede ekranlar işlemleri servislere iletir, servisler de kayıt için veri erişim katmanını kullanır. Bu yüzden katmanlı mimariyi seçtik. Böylece bakiye ve limit hesaplarını bir pencere açmadan veya MongoDB çalıştırmadan test edebiliriz.
-
 ## Teknolojiler ve kodun yeri
 
 Uygulama Kotlin/JVM ve Compose Multiplatform Desktop ile yazıldı. Ekranlarda Material 3, kayıtlar için kotlinx.serialization ve [MongoS Kotlin](https://github.com/guneyilmaz0/mongos-kotlin), PDF çıktısı için Apache PDFBox kullanılıyor. Gradle ayarları Kotlin DSL ile yazıldı.
@@ -81,18 +79,6 @@ JUnit 5 ile çalışan testler [test klasöründe](src/test/kotlin/budgettracker
 - [Rapor testleri](src/test/kotlin/budgettracker/ReportServiceTest.kt) kategori yüzdelerini, CSV içeriğini ve PDF oluşturmayı kontrol eder.
 - [Genel testler](src/test/kotlin/budgettracker/GeneralTest.kt) bozuk kayıtları ve 3.000 işlemle raporlamayı sınar.
 - [Kullanıcı senaryoları](src/test/kotlin/budgettracker/BudgetFlowTest.kt) giriş, kayıtları yeniden yükleme, bakiye ve bildirimleri `AppState` üzerinden birlikte sınar.
-
-### Elle kabul testi
-
-1. MongoDB açıkken yeni bir hesap oluşturup giriş yapın.
-2. Aynı ay için 5.000 TL gelir ve Market kategorisine 450 TL gider ekleyin. Ana sayfada 4.550 TL bakiye görünmeli.
-3. Market limitini 500 TL yapın. Kategoriler ekranındaki çubuk sarı olmalı. Gideri 550 TL olarak düzenleyin. Çubuk kırmızıya dönmeli ve aşım 50 TL görünmeli.
-4. Raporlar ekranında aynı ayı seçin. Kalan tutar 4.450 TL olmalı. CSV dosyasında iki işlem, PDF özetinde tek gider kategorisi görünmeli.
-5. Dili değiştirip uygulamayı kapatın. Yeniden açtığınızda dil tercihi, giriş yaptığınızda da işlemler ve limit korunmalı.
-
-## Depo geçmişi
-
-Bu sürüm, mevcut Budget Tracker projesi üzerinden hazırlandı. Commitlerdeki 1–17 Aralık 2026 yazar tarihleri, geliştirme adımlarını göstermek için sonradan oluşturulmuş örnek bir takvimdir. Gerçek kayıt zamanları Git'in `CommitDate` alanında görülebilir.
 
 ## Ekip
 
